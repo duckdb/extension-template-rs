@@ -5,7 +5,8 @@
 //! running total kept on the registered implementation, and returns a query
 //! that reports the new total.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use alloc::{format, string::String};
+use core::sync::atomic::{AtomicU64, Ordering};
 
 use duckdb_neo::{
     Result,

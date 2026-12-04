@@ -7,6 +7,17 @@ edition.workspace = true
 name = "rusty_quack"
 crate-type = ["staticlib"]
 
+[features]
+default = ["std"]
+# Without `std`, build with `panic = "abort"`; see the README.
+std = ["duckdb-neo/std", "rusty_quack_core/std"]
+
 [dependencies]
 duckdb-neo.workspace = true
+libc.workspace = true
+libc_alloc.workspace = true
 rusty_quack_core.workspace = true
+
+# `libc` and `libc_alloc` are only used without `std`.
+[lints.cargo]
+unused_dependencies = "allow"

@@ -45,3 +45,38 @@ jobs:
 
       - name: Test
         run: cargo test --workspace --locked
+
+      - name: Check without std
+        # The core must build for a target that has no std at all.
+        env:
+          CARGO_PROFILE_DEV_PANIC: abort
+        run: |
+          rustup target add x86_64-unknown-none
+          cargo clippy -p rusty_quack_core --no-default-features --target x86_64-unknown-none --locked
+          cargo clippy --workspace --all-targets --no-default-features --locked
+          cargo build --workspace --no-default-features --locked
+          cargo test --workspace --no-default-features --locked
+
+  no-std-extension:
+    name: Extension without std
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@v0.0.9
+
+      - name: Build
+        run: |
+          make configure
+          make debug NO_STD=1
+
+      - name: Test
+        run: make test_debug

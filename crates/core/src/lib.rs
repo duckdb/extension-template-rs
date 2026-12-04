@@ -15,6 +15,13 @@
 //! | [`replacement_scan`] | replacement scans to a table function and to a subquery | `FROM 'ducks.quackfile'`, `FROM quack` |
 //! | [`macros`] | table macro | `FROM glaze()` |
 //! | [`pragma`] | query pragma with state | `PRAGMA duck_count('🦆🦆')` |
+//!
+//! The crate is `no_std` + `alloc`; the `std` feature only enables `std` in [`duckdb_neo`],
+//! which then reports a panic in a callback as a DuckDB error instead of aborting.
+
+#![cfg_attr(not(test), no_std)]
+
+extern crate alloc;
 
 use duckdb_neo::{Result, extension::Extension};
 

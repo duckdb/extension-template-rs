@@ -23,7 +23,13 @@
 //! Naming the format after the file extension lets DuckDB pick it from the
 //! path alone, without `FORMAT quackfile`.
 
-use std::{num::NonZeroUsize, sync::Mutex};
+use alloc::{
+    format,
+    string::{String, ToString},
+    vec,
+    vec::Vec,
+};
+use core::num::NonZeroUsize;
 
 use duckdb_neo::{
     DuckDBType, Result,
@@ -39,6 +45,7 @@ use duckdb_neo::{
     file::{File, FileBuilder, FileSystem},
     vector::Unknown,
 };
+use spin::Mutex;
 
 /// The format name and file extension.
 pub const FORMAT_NAME: &str = "quackfile";
@@ -68,7 +75,7 @@ fn encode(value: &str, out: &mut String) {
     }
 }
 
-fn decode(field: &str) -> std::result::Result<String, String> {
+fn decode(field: &str) -> core::result::Result<String, String> {
     if !field.len().is_multiple_of(DIGITS_PER_BYTE) {
         return Err(format!(
             "{} characters is not a multiple of {DIGITS_PER_BYTE}",
@@ -88,7 +95,7 @@ fn decode(field: &str) -> std::result::Result<String, String> {
             })?;
             u8::try_from(value).map_err(|_| format!("{value} does not fit in a byte"))
         })
-        .collect::<std::result::Result<Vec<_>, _>>()?;
+        .collect::<core::result::Result<Vec<_>, _>>()?;
     String::from_utf8(bytes).map_err(|_| "the bytes are not valid UTF-8".to_string())
 }
 
@@ -190,7 +197,7 @@ impl CopyToFunctionCallbacks for QuackFile {
         _input: &ColumnDataCollection<'_>,
         batch_data: &mut Self::BatchData,
     ) -> Result<()> {
-        init_data.lock().unwrap().write(batch_data.as_bytes())?;
+        init_data.lock().write(batch_data.as_bytes())?;
         Ok(())
     }
 
@@ -200,7 +207,7 @@ impl CopyToFunctionCallbacks for QuackFile {
         _bind_data: &Self::BindData,
         init_data: &Self::InitData,
     ) -> Result<()> {
-        init_data.lock().unwrap().close()
+        init_data.lock().close()
     }
 }
 
@@ -241,7 +248,7 @@ impl QuackReader {
                 if self.pending.is_empty() {
                     return Ok(None);
                 }
-                let line = std::mem::take(&mut self.pending);
+                let line = core::mem::take(&mut self.pending);
                 return self.finish_line(line).map(Some);
             }
             let read = self.file.read(READ_SIZE)?;
@@ -255,7 +262,7 @@ impl QuackReader {
         String::from_utf8(line).map_err(|_| self.error("the line is not valid UTF-8"))
     }
 
-    fn error(&self, message: impl std::fmt::Display) -> Error {
+    fn error(&self, message: impl core::fmt::Display) -> Error {
         Error::invalid_input(format!(
             "{FORMAT_NAME} line {}: {message}",
             self.line_number
@@ -355,7 +362,6 @@ impl CopyFromFunctionCallbacks for QuackFile {
         let rows = global_state
             .ok_or_else(|| Error::internal("quackfile: global state missing"))?
             .lock()
-            .unwrap()
             .next_rows(output.capacity()?, bind_data.columns)?;
 
         for column in 0..bind_data.columns {

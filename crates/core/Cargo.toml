@@ -3,5 +3,10 @@ name = "rusty_quack_core"
 version.workspace = true
 edition.workspace = true
 
+[features]
+default = ["std"]
+std = ["duckdb-neo/std"]
+
 [dependencies]
 duckdb-neo.workspace = true
+spin.workspace = true

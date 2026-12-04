@@ -18,7 +18,11 @@
 //!    since lines must be read in order.
 //! 3. `exec` decodes the next rows until the file ends.
 
-use std::{num::NonZeroUsize, sync::Mutex};
+use alloc::{
+    format,
+    string::{String, ToString},
+};
+use core::num::NonZeroUsize;
 
 use duckdb_neo::{
     DuckDBType, Result, ToValue,
@@ -37,6 +41,7 @@ use duckdb_neo::{
         TableFunctionCallbacks,
     },
 };
+use spin::Mutex;
 
 use crate::{
     CATEGORY,
@@ -171,7 +176,6 @@ impl TableFunctionCallbacks for ReadQuackfile {
         let rows = global_state
             .ok_or_else(|| Error::internal(format!("{READ_FUNCTION}: global state missing")))?
             .lock()
-            .unwrap()
             .next_rows(output.capacity()?, bind_data.columns)?;
 
         for column in 0..bind_data.columns {

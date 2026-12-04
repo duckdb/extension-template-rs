@@ -18,6 +18,8 @@
 //! Because ties go to the lexicographically smaller string, the result does
 //! not depend on input order, which the properties tell the optimizer.
 
+use alloc::{borrow::ToOwned, string::String};
+
 use duckdb_neo::{
     DuckDBType, Result,
     aggregate::{AggregateCallbacks, AggregateFunctionBuilder, ReturnTypeHandle, States},

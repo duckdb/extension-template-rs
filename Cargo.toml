@@ -8,8 +8,17 @@ version = "0.1.0"
 edition = "2024"
 
 [workspace.dependencies]
-duckdb-neo = { version = "=0.20001.0", features = ["build-extension"] }
-rusty_quack_core = { path = "crates/core" }
+# `std` is enabled per crate, so `--no-default-features` builds the extension without it.
+duckdb-neo = { version = "=0.20001.0", default-features = false, features = ["build-extension"] }
+libc = { version = "0.2", default-features = false }
+libc_alloc = "1.0.7"
+rusty_quack_core = { path = "crates/core", default-features = false }
+spin = { version = "0.12", default-features = false, features = ["spin_mutex"] }
+
+[patch.crates-io]
+duckdb-neo = { git = "https://github.com/okruitho/duckdb-rs", branch = "no_std" }
+duckdb-loadable-macros = { git = "https://github.com/okruitho/duckdb-rs", branch = "no_std" }
+libduckdb-sys = { git = "https://github.com/okruitho/duckdb-rs", branch = "no_std" }
 
 [profile.release]
 lto = true

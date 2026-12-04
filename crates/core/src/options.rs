@@ -4,6 +4,8 @@
 //! value it returns is what DuckDB stores. [`crate::quack`] reads the setting
 //! when a query is bound.
 
+use alloc::{string::String, vec};
+
 use duckdb_neo::{
     DuckDBType, Error, FromValue, Result, ToValue,
     connection::{Context, SettingScope},
