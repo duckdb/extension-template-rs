@@ -84,6 +84,23 @@ Followed by opening https://shell.duckdb.org/?allowUnsignedExtensions=true, and 
 INSTALL AND LOAD 'http://127.0.0.1:8000/rusty_quack.duckdb_extension.wasm';
 ```
 
+### no-std
+
+You are also able to build your extension as `no-std`. In addition to making your extension more portable, it will also improve the security and binary size of your extension.
+
+There are two caveats however:
+- Duckdb-neo still needs `alloc` internally.
+- Your extension is not allowed to panic anymore. This will abort the whole duckdb instance. Use `Error` instead.
+
+If you want Mutexes, or other std libaries, you will have to provide your own. for `rusty_quack` we added `spin`, but feel free to bring your own.
+
+Build and test it with:
+```shell
+make debug NO_STD=1 # Basically CARGO_PROFILE_DEV_PANIC=abort cargo build -p rusty_quack --no-default-features
+make test_debug
+```
+
+
 ### What the extension registers
 
 The template is a small tour of what a Rust extension can register through DuckDB's C API v2. Every function is
