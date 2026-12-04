@@ -45,7 +45,7 @@ use spin::Mutex;
 
 use crate::{
     CATEGORY,
-    copy::{DELIMITER, FORMAT_NAME, QuackReader},
+    copy::{DELIMITER, FORMAT_NAME, QuackReader, field},
 };
 
 /// The table function the replacement scan calls.
@@ -183,7 +183,7 @@ impl TableFunctionCallbacks for ReadQuackfile {
             vector.set_size(rows.len())?;
             let mut writer = vector.writer()?;
             for (row, fields) in rows.iter().enumerate() {
-                writer.set_option(row, fields[column].as_deref())?;
+                writer.set_option(row, field(fields, column)?)?;
             }
         }
         Ok(())

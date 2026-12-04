@@ -156,7 +156,10 @@ impl TableFunctionCallbacks for EchoTable {
         let mut total_index_writer = total_index.writer()?;
 
         let mut index = 0;
-        let local_concat = local_state.unwrap();
+        let local_concat =
+            local_state.ok_or_else(|| Error::internal("rusty_quack: local state missing"))?;
+        let global_state =
+            global_state.ok_or_else(|| Error::internal("rusty_quack: global state missing"))?;
 
         let icon_count = bind_data.icons.len().min(self.cap) as u64;
 
@@ -169,9 +172,12 @@ impl TableFunctionCallbacks for EchoTable {
                     total_index_writer.set_null(index)?;
                 }
                 Some(name) => {
-                    let icon_index = global_state.unwrap().fetch_add(1, Ordering::AcqRel);
+                    let icon_index = global_state.fetch_add(1, Ordering::AcqRel);
 
-                    let icon = &bind_data.icons[(icon_index % icon_count) as usize];
+                    let icon = bind_data
+                        .icons
+                        .get((icon_index % icon_count) as usize)
+                        .ok_or_else(|| Error::internal("rusty_quack: icon out of range"))?;
 
                     local_concat.push_str(&name);
                     local_concat.push('|');

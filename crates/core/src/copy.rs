@@ -68,7 +68,9 @@ fn encode(value: &str, out: &mut String) {
         let mut digits = [0u8; DIGITS_PER_BYTE];
         let mut rest = byte as usize;
         for digit in digits.iter_mut().rev() {
-            *digit = QUACKS[rest % QUACKS.len()];
+            #[allow(clippy::indexing_slicing, reason = "the remainder is a valid index")]
+            let quack = QUACKS[rest % QUACKS.len()];
+            *digit = quack;
             rest /= QUACKS.len();
         }
         out.extend(digits.map(char::from));
@@ -301,6 +303,14 @@ impl QuackReader {
     }
 }
 
+/// The field at `column` of a row from [`QuackReader::next_rows`].
+pub(crate) fn field(fields: &[Option<String>], column: usize) -> Result<Option<&str>> {
+    fields
+        .get(column)
+        .map(Option::as_deref)
+        .ok_or_else(|| Error::internal(format!("{FORMAT_NAME}: row has no column {column}")))
+}
+
 impl CopyFromFunctionCallbacks for QuackFile {
     /// Whatever `bind` computes once per statement; here the path and the column count.
     type BindData = QuackReadBind;
@@ -371,7 +381,7 @@ impl CopyFromFunctionCallbacks for QuackFile {
             text.set_size(rows.len())?;
             let mut writer = text.writer()?;
             for (row, fields) in rows.iter().enumerate() {
-                writer.set_option(row, fields[column].as_deref())?;
+                writer.set_option(row, field(fields, column)?)?;
             }
 
             // SAFETY: `text` is not written again and is dropped with `scratch`.

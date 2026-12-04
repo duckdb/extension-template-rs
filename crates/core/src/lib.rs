@@ -20,6 +20,18 @@
 //! which then reports a panic in a callback as a DuckDB error instead of aborting.
 
 #![cfg_attr(not(test), no_std)]
+// Without `std` a panic aborts the whole DuckDB process, so flag code that can panic.
+#![cfg_attr(
+    not(feature = "std"),
+    warn(
+        clippy::expect_used,
+        clippy::indexing_slicing,
+        clippy::panic,
+        clippy::todo,
+        clippy::unimplemented,
+        clippy::unwrap_used
+    )
+)]
 
 extern crate alloc;
 
