@@ -4,6 +4,8 @@
 
 require rusty_quack
 
+require-env RUSTY_QUACK_STD
+
 query TTTI
 SELECT * FROM rusty_quack(['Alice', NULL, 'Bob', 'Cara']) ORDER BY total_index NULLS LAST;
 ----

@@ -574,7 +574,6 @@ name = "rusty_quack_core"
 version = "0.1.0"
 dependencies = [
  "duckdb-neo",
- "spin",
 ]
 
 [[package]]
@@ -641,12 +640,6 @@ name = "slab"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
-
-[[package]]
-name = "spin"
-version = "0.12.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0134f9043ed38b087ac4f7d4af44c79e2c9e5094421fe3164f435ce585953b10"
 
 [[package]]
 name = "strsim"

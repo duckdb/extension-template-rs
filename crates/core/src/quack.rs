@@ -17,6 +17,7 @@
 
 use alloc::{string::String, vec::Vec};
 use core::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 
 use duckdb_neo::{
     DuckDBType, FromValue, Result,
@@ -32,7 +33,6 @@ use duckdb_neo::{
     },
     types::List,
 };
-use spin::Mutex;
 
 use crate::{CATEGORY, options::QUACK_EMOJIS};
 
@@ -143,7 +143,7 @@ impl TableFunctionCallbacks for EchoTable {
         let mut concat_name = concat_name.cast::<String>()?;
         let mut total_index = total_index.cast::<u64>()?;
 
-        let bind_data_len = bind_data.names.lock().len();
+        let bind_data_len = bind_data.names.lock().unwrap().len();
 
         name.set_size(bind_data_len)?;
         icon.set_size(bind_data_len)?;
@@ -163,7 +163,7 @@ impl TableFunctionCallbacks for EchoTable {
 
         let icon_count = bind_data.icons.len().min(self.cap) as u64;
 
-        while let Some(name) = bind_data.names.lock().pop() {
+        while let Some(name) = bind_data.names.lock().unwrap().pop() {
             match name {
                 None => {
                     name_writer.set_null(index)?;

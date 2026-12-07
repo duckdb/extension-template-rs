@@ -1,7 +1,7 @@
 //! A custom setting: `SET quack_emojis = ['🐤', '🦀']`.
 //!
 //! [`CustomOptionCallbacks::update`] validates every `SET` and `RESET`; the
-//! value it returns is what DuckDB stores. [`crate::quack`] reads the setting
+//! value it returns is what DuckDB stores. `rusty_quack` (with `std`) reads the setting
 //! when a query is bound.
 
 use alloc::{string::String, vec};

@@ -4,6 +4,8 @@
 
 require rusty_quack
 
+require-env RUSTY_QUACK_STD
+
 # Criterion 3 / candidate T2: 5000 rows cross the 2048-row chunk boundary several times.
 query II
 SELECT count(*), max(i) FROM rusty_sequence(5000);

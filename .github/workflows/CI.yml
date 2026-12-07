@@ -79,4 +79,4 @@ jobs:
           make debug NO_STD=1
 
       - name: Test
-        run: make test_debug
+        run: make test_debug NO_STD=1

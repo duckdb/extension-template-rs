@@ -30,6 +30,7 @@ use alloc::{
     vec::Vec,
 };
 use core::num::NonZeroUsize;
+use std::sync::Mutex;
 
 use duckdb_neo::{
     DuckDBType, Result,
@@ -45,7 +46,6 @@ use duckdb_neo::{
     file::{File, FileBuilder, FileSystem},
     vector::Unknown,
 };
-use spin::Mutex;
 
 /// The format name and file extension.
 pub const FORMAT_NAME: &str = "quackfile";
@@ -199,7 +199,7 @@ impl CopyToFunctionCallbacks for QuackFile {
         _input: &ColumnDataCollection<'_>,
         batch_data: &mut Self::BatchData,
     ) -> Result<()> {
-        init_data.lock().write(batch_data.as_bytes())?;
+        init_data.lock().unwrap().write(batch_data.as_bytes())?;
         Ok(())
     }
 
@@ -209,7 +209,7 @@ impl CopyToFunctionCallbacks for QuackFile {
         _bind_data: &Self::BindData,
         init_data: &Self::InitData,
     ) -> Result<()> {
-        init_data.lock().close()
+        init_data.lock().unwrap().close()
     }
 }
 
@@ -372,6 +372,7 @@ impl CopyFromFunctionCallbacks for QuackFile {
         let rows = global_state
             .ok_or_else(|| Error::internal("quackfile: global state missing"))?
             .lock()
+            .unwrap()
             .next_rows(output.capacity()?, bind_data.columns)?;
 
         for column in 0..bind_data.columns {

@@ -92,12 +92,12 @@ There are two caveats however:
 - Duckdb-neo still needs `alloc` internally.
 - Your extension is not allowed to panic anymore. This will abort the whole duckdb instance. Use `Error` instead.
 
-If you want Mutexes, or other std libaries, you will have to provide your own. for `rusty_quack` we added `spin`, but feel free to bring your own.
+`core` has no `Mutex`, so the examples that need one (marked _std_ in the table below) are only built with `std`. If you need a lock without `std`, bring your own, e.g. [`spin`](https://docs.rs/spin).
 
 Build and test it with:
 ```shell
 make debug NO_STD=1 # Basically CARGO_PROFILE_DEV_PANIC=abort cargo build -p rusty_quack --no-default-features
-make test_debug
+make test_debug NO_STD=1 # Skips the tests of the std-only examples
 ```
 
 
@@ -105,17 +105,18 @@ make test_debug
 
 The template is a small tour of what a Rust extension can register through DuckDB's C API v2. Every function is
 documented, so `SELECT * FROM duckdb_functions() WHERE categories = ['rusty_quack']` lists them with descriptions and
-examples.
+examples. The _std_ examples are left out of a `NO_STD=1` build.
 
 | Module (`crates/core/src/`) | Feature of `duckdb-neo` | Try it |
 |---|---|---|
 | `scalar.rs` | scalar function with per-query init state | `SELECT rusty_echo('Jane')` |
-| `quack.rs` | table function with bind data, global and local state | `SELECT * FROM rusty_quack(['Jane', 'Doe'])` |
+| `quack.rs` _(std)_ | table function with bind data, global and local state | `SELECT * FROM rusty_quack(['Jane', 'Doe'])` |
 | `aggregate.rs` | aggregate function: init, update, combine, finalize; order-independent | `SELECT rusty_longest(name) FROM t` |
-| `sequence.rs` | chunked table function with projection and filter pushdown, cardinality and progress | `SELECT i FROM rusty_sequence(10000) WHERE i < 10` |
+| `sequence.rs` _(std)_ | chunked table function with projection and filter pushdown, cardinality and progress | `SELECT i FROM rusty_sequence(10000) WHERE i < 10` |
 | `quack_type.rs` | custom type and a cast into it, with `CAST` and `TRY_CAST` semantics | `SELECT 3::QUACK, TRY_CAST(11 AS QUACK)` |
-| `copy.rs` | copy format for `COPY ... TO` and `COPY ... FROM`, picked from the file extension | `COPY t TO 'ducks.quackfile'` |
-| `replacement_scan.rs` | replacement scans: a quackfile path becomes a `read_quackfile` call, `quack` a subquery | `SELECT * FROM 'ducks.quackfile'`, `FROM quack` |
+| `copy.rs` _(std)_ | copy format for `COPY ... TO` and `COPY ... FROM`, picked from the file extension | `COPY t TO 'ducks.quackfile'` |
+| `replacement_scan.rs` | replacement scan: `quack` becomes a subquery | `FROM quack` |
+| `quackfile_scan.rs` _(std)_ | replacement scan: a quackfile path becomes a `read_quackfile` call | `SELECT * FROM 'ducks.quackfile'` |
 | `options.rs` | custom setting with validation, read by `rusty_quack` at bind time | `SET quack_emojis = ['🦆', '🦀']` |
 | `macros.rs` | table macro | `SELECT * FROM glaze()` |
 | `pragma.rs` | query pragma with state kept across calls | `PRAGMA duck_count('🦆🦆')` |

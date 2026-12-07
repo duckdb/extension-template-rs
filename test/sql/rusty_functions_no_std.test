@@ -1,0 +1,26 @@
+# name: test/sql/rusty_functions_no_std.test
+# description: the functions the extension registers without std, where the ones that need a Mutex are left out
+# group: [quack]
+
+require rusty_quack
+
+require-env RUSTY_QUACK_NO_STD
+
+query TT
+SELECT DISTINCT function_name, function_type
+FROM duckdb_functions()
+WHERE function_name LIKE 'rusty\_%' ESCAPE '\' OR function_name = 'read_quackfile'
+ORDER BY function_name, function_type;
+----
+rusty_echo	scalar
+rusty_longest	aggregate
+
+statement error
+COPY (SELECT 1) TO '__TEST_DIR__/no_std.quackfile' (FORMAT quackfile);
+----
+Copy Function with name quackfile does not exist
+
+statement error
+SELECT * FROM 'no_std.quackfile';
+----
+Table with name no_std.quackfile does not exist

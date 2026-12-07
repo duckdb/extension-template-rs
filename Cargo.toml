@@ -13,7 +13,6 @@ duckdb-neo = { version = "=0.20001.0", default-features = false, features = ["bu
 libc = { version = "0.2", default-features = false }
 libc_alloc = "1.0.7"
 rusty_quack_core = { path = "crates/core", default-features = false }
-spin = { version = "0.12", default-features = false, features = ["spin_mutex"] }
 
 [patch.crates-io]
 duckdb-neo = { git = "https://github.com/okruitho/duckdb-rs", branch = "no_std" }

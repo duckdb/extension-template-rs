@@ -14,6 +14,7 @@
 
 use alloc::{format, string::String, vec::Vec};
 use core::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 
 use duckdb_neo::{
     DuckDBType, Result,
@@ -29,7 +30,6 @@ use duckdb_neo::{
         TableFilterPushdownCallbacks, TableFunctionBuilder, TableFunctionCallbacks,
     },
 };
-use spin::Mutex;
 
 use crate::CATEGORY;
 
@@ -184,7 +184,7 @@ impl TableFunctionCallbacks for Sequence {
         let cursor =
             global_state.ok_or_else(|| Error::internal("rusty_sequence: missing global state"))?;
         let capacity = output.capacity()? as u64;
-        let limit = *bind_data.limit.lock();
+        let limit = *bind_data.limit.lock().unwrap();
 
         // Claim slices until one yields rows, because an empty chunk ends the scan.
         let rows: Vec<u64> = loop {
@@ -266,7 +266,7 @@ impl TableFilterPushdownCallbacks for Sequence {
             let Some(limit) = constant.get_constant_value()?.get::<i64>()? else {
                 continue;
             };
-            let mut accepted = bind_data.limit.lock();
+            let mut accepted = bind_data.limit.lock().unwrap();
             *accepted = Some(accepted.map_or(limit, |current| current.min(limit)));
             pushdown_data.accept_pushdown(index)?;
         }
