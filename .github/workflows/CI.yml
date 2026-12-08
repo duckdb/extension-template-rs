@@ -52,8 +52,8 @@ jobs:
           CARGO_PROFILE_DEV_PANIC: abort
         run: |
           rustup target add x86_64-unknown-none
-          cargo clippy -p rusty_quack_core --no-default-features --target x86_64-unknown-none --locked
-          cargo clippy --workspace --all-targets --no-default-features --locked
+          cargo clippy -p rusty_quack_core --no-default-features --target x86_64-unknown-none --locked -- -D warnings
+          cargo clippy --workspace --all-targets --no-default-features --locked -- -D warnings
           cargo build --workspace --no-default-features --locked
           cargo test --workspace --no-default-features --locked
 

@@ -4,8 +4,6 @@
 
 require rusty_quack
 
-require-env RUSTY_QUACK_STD
-
 # Criterion 3 / candidate T2: 5000 rows cross the 2048-row chunk boundary several times.
 query II
 SELECT count(*), max(i) FROM rusty_sequence(5000);
@@ -17,6 +15,26 @@ query I
 SELECT count(*) FROM rusty_sequence(5000) WHERE i < 10;
 ----
 10
+
+# The accepted filter is kept in the bind data, so every execution of a prepared statement applies it.
+statement ok
+PREPARE first_ten AS SELECT count(*) FROM rusty_sequence(5000) WHERE i < 10;
+
+query I
+EXECUTE first_ten;
+----
+10
+
+query I
+EXECUTE first_ten;
+----
+10
+
+# Without a filter the largest BIGINT is emitted; with `i < max` it is not, and nothing is below the smallest.
+query I
+SELECT list(i ORDER BY i) FROM rusty_sequence(2, step := 9223372036854775807);
+----
+[0, 9223372036854775807]
 
 # Criterion 5 / candidate T3: projecting only `i`. This query cannot observe whether `label`
 # was skipped; the projection itself is checked with EXPLAIN in the evidence.

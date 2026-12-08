@@ -52,8 +52,12 @@ mod no_std_runtime {
         unsafe { libc::abort() }
     }
 
+    // Nothing can unwind with `panic = "abort"`, but a foreign exception reaching Rust frames would.
     #[unsafe(no_mangle)]
-    extern "C" fn rust_eh_personality() {}
+    extern "C" fn rust_eh_personality() -> ! {
+        // SAFETY: `abort` has no preconditions.
+        unsafe { libc::abort() }
+    }
 
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     #[link(name = "gcc_s")]

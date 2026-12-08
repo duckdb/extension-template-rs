@@ -13,8 +13,7 @@
 //! - an exact cardinality and a progress fraction.
 
 use alloc::{format, string::String, vec::Vec};
-use core::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use core::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
 use duckdb_neo::{
     DuckDBType, Result,
@@ -44,18 +43,14 @@ struct Sequence;
 struct SequenceBind {
     count: u64,
     step: i64,
-    /// An accepted `i < limit` filter; rows at or above it are never emitted.
-    limit: Mutex<Option<i64>>,
+    /// The largest `i` the accepted `i < limit` filters let through; `i64::MAX` without one.
+    max_value: AtomicI64,
 }
 
 impl SequenceBind {
     /// `bind` checked that the last row's value fits in an `i64`, so no row can overflow here.
     fn value_at(&self, row: u64) -> i64 {
         row as i64 * self.step
-    }
-
-    fn passes(&self, value: i64, limit: Option<i64>) -> bool {
-        limit.is_none_or(|limit| value < limit)
     }
 }
 
@@ -116,7 +111,7 @@ impl TableFunctionCallbacks for Sequence {
         Ok(SequenceBind {
             count,
             step,
-            limit: Mutex::new(None),
+            max_value: AtomicI64::new(i64::MAX),
         })
     }
 
@@ -184,7 +179,7 @@ impl TableFunctionCallbacks for Sequence {
         let cursor =
             global_state.ok_or_else(|| Error::internal("rusty_sequence: missing global state"))?;
         let capacity = output.capacity()? as u64;
-        let limit = *bind_data.limit.lock().unwrap();
+        let max_value = bind_data.max_value.load(Ordering::Relaxed);
 
         // Claim slices until one yields rows, because an empty chunk ends the scan.
         let rows: Vec<u64> = loop {
@@ -194,7 +189,7 @@ impl TableFunctionCallbacks for Sequence {
             }
             let end = (start + capacity).min(bind_data.count);
             let rows: Vec<u64> = (start..end)
-                .filter(|&row| bind_data.passes(bind_data.value_at(row), limit))
+                .filter(|&row| bind_data.value_at(row) <= max_value)
                 .collect();
             if !rows.is_empty() {
                 break rows;
@@ -235,7 +230,7 @@ impl TableFilterPushdownCallbacks for Sequence {
     /// `with_filter_pushdown`. Typical work:
     /// - Walk the filter expressions and inspect their shape (comparison, column reference,
     ///   constant).
-    /// - Record the ones the function will enforce in the bind data (hence the `Mutex`),
+    /// - Record the ones the function will enforce in the bind data (hence the atomic),
     ///   and call `accept_pushdown` so DuckDB drops its own copy.
     /// - Leave everything else unclaimed; DuckDB still applies it after the scan.
     ///
@@ -266,8 +261,11 @@ impl TableFilterPushdownCallbacks for Sequence {
             let Some(limit) = constant.get_constant_value()?.get::<i64>()? else {
                 continue;
             };
-            let mut accepted = bind_data.limit.lock().unwrap();
-            *accepted = Some(accepted.map_or(limit, |current| current.min(limit)));
+            // `i < i64::MIN` has no largest `i`; DuckDB applies that filter itself.
+            let Some(max_value) = limit.checked_sub(1) else {
+                continue;
+            };
+            bind_data.max_value.fetch_min(max_value, Ordering::Relaxed);
             pushdown_data.accept_pushdown(index)?;
         }
         Ok(())

@@ -4,8 +4,6 @@
 
 require rusty_quack
 
-require-env RUSTY_QUACK_STD
-
 query TTTI
 SELECT * FROM rusty_quack(['Alice', NULL, 'Bob', 'Cara']) ORDER BY total_index NULLS LAST;
 ----
@@ -23,3 +21,30 @@ query I
 SELECT count(*) FROM rusty_quack(NULL::VARCHAR[]);
 ----
 0
+
+# The bind data is only read, so a prepared statement returns every name each time.
+statement ok
+PREPARE three AS SELECT count(*) FROM rusty_quack(['a', 'b', 'c']);
+
+query I
+EXECUTE three;
+----
+3
+
+query I
+EXECUTE three;
+----
+3
+
+# More names than fit in one chunk are spread over several, still last name first.
+query IIII
+SELECT count(*), count(DISTINCT total_index), min(total_index), max(total_index) FROM rusty_quack(range(5000)::VARCHAR[]);
+----
+5000	5000	0	4999
+
+query TI
+SELECT name, total_index FROM rusty_quack(range(5000)::VARCHAR[]) WHERE total_index IN (0, 2048, 4999) ORDER BY total_index;
+----
+4999	0
+2951	2048
+0	4999

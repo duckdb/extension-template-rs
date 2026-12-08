@@ -7,9 +7,9 @@
 //! | Module | Feature | Try it |
 //! |---|---|---|
 //! | [`scalar`] | scalar function with per-query init state | `SELECT rusty_echo('Jane')` |
-//! | `quack` _(std)_ | table function with bind data, global and local state | `FROM rusty_quack(['a', 'b'])` |
+//! | [`quack`] | table function with bind data, global and local state | `FROM rusty_quack(['a', 'b'])` |
 //! | [`aggregate`] | aggregate function with a full state lifecycle | `SELECT rusty_longest(name) FROM t` |
-//! | `sequence` _(std)_ | chunked table function with projection and filter pushdown, cardinality and progress | `FROM rusty_sequence(10000) WHERE i < 10` |
+//! | [`sequence`] | chunked table function with projection and filter pushdown, cardinality and progress | `FROM rusty_sequence(10000) WHERE i < 10` |
 //! | [`quack_type`] | custom type and a cast into it | `SELECT 3::QUACK` |
 //! | [`options`] | custom setting with validation | `SET quack_emojis = ['🦆']` |
 //! | `copy` _(std)_ | copy format for `COPY ... TO` and `COPY ... FROM` | `COPY t TO 'ducks.quackfile'` |
@@ -48,14 +48,12 @@ pub mod copy;
 pub mod macros;
 pub mod options;
 pub mod pragma;
-#[cfg(feature = "std")]
 pub mod quack;
 pub mod quack_type;
 #[cfg(feature = "std")]
 pub mod quackfile_scan;
 pub mod replacement_scan;
 pub mod scalar;
-#[cfg(feature = "std")]
 pub mod sequence;
 
 /// The category every function of this extension is documented under in `duckdb_functions()`.
@@ -64,24 +62,22 @@ pub const CATEGORY: &str = "rusty_quack";
 /// Register everything the extension provides.
 pub fn register(extension: &Extension) -> Result<()> {
     scalar::register(extension)?;
+    quack::register(extension)?;
     aggregate::register(extension)?;
+    sequence::register(extension)?;
     quack_type::register(extension)?;
     options::register(extension)?;
     replacement_scan::register(extension)?;
     macros::register(extension)?;
     pragma::register(extension)?;
 
-    // These share mutable state between DuckDB's worker threads through a `Mutex`,
+    // These share an open file between DuckDB's worker threads through a `Mutex`,
     // which `core` lacks. Without `std`, bring a lock of your own to enable them.
     #[cfg(feature = "std")]
     {
-        // `exec` pops names from the shared bind data.
-        quack::register(extension)?;
-        // `pushdown_filter` records the accepted limit for `exec`.
-        sequence::register(extension)?;
         // The output file is written by `flush` and the input file read by `exec`.
         copy::register(extension)?;
-        // Reads the same file as `copy`, so it needs the same lock.
+        // Reads with `copy`'s `QuackReader`, behind its own lock.
         quackfile_scan::register(extension)?;
     }
     Ok(())

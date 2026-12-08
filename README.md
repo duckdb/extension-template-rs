@@ -110,9 +110,9 @@ examples. The _std_ examples are left out of a `NO_STD=1` build.
 | Module (`crates/core/src/`) | Feature of `duckdb-neo` | Try it |
 |---|---|---|
 | `scalar.rs` | scalar function with per-query init state | `SELECT rusty_echo('Jane')` |
-| `quack.rs` _(std)_ | table function with bind data, global and local state | `SELECT * FROM rusty_quack(['Jane', 'Doe'])` |
+| `quack.rs` | table function with bind data, global and local state | `SELECT * FROM rusty_quack(['Jane', 'Doe'])` |
 | `aggregate.rs` | aggregate function: init, update, combine, finalize; order-independent | `SELECT rusty_longest(name) FROM t` |
-| `sequence.rs` _(std)_ | chunked table function with projection and filter pushdown, cardinality and progress | `SELECT i FROM rusty_sequence(10000) WHERE i < 10` |
+| `sequence.rs` | chunked table function with projection and filter pushdown, cardinality and progress | `SELECT i FROM rusty_sequence(10000) WHERE i < 10` |
 | `quack_type.rs` | custom type and a cast into it, with `CAST` and `TRY_CAST` semantics | `SELECT 3::QUACK, TRY_CAST(11 AS QUACK)` |
 | `copy.rs` _(std)_ | copy format for `COPY ... TO` and `COPY ... FROM`, picked from the file extension | `COPY t TO 'ducks.quackfile'` |
 | `replacement_scan.rs` | replacement scan: `quack` becomes a subquery | `FROM quack` |
