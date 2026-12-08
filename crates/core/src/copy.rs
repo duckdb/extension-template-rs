@@ -23,7 +23,14 @@
 //! Naming the format after the file extension lets DuckDB pick it from the
 //! path alone, without `FORMAT quackfile`.
 
-use std::{num::NonZeroUsize, sync::Mutex};
+use alloc::{
+    format,
+    string::{String, ToString},
+    vec,
+    vec::Vec,
+};
+use core::num::NonZeroUsize;
+use std::sync::Mutex;
 
 use duckdb_neo::{
     DuckDBType, Result,
@@ -61,14 +68,16 @@ fn encode(value: &str, out: &mut String) {
         let mut digits = [0u8; DIGITS_PER_BYTE];
         let mut rest = byte as usize;
         for digit in digits.iter_mut().rev() {
-            *digit = QUACKS[rest % QUACKS.len()];
+            #[allow(clippy::indexing_slicing, reason = "the remainder is a valid index")]
+            let quack = QUACKS[rest % QUACKS.len()];
+            *digit = quack;
             rest /= QUACKS.len();
         }
         out.extend(digits.map(char::from));
     }
 }
 
-fn decode(field: &str) -> std::result::Result<String, String> {
+fn decode(field: &str) -> core::result::Result<String, String> {
     if !field.len().is_multiple_of(DIGITS_PER_BYTE) {
         return Err(format!(
             "{} characters is not a multiple of {DIGITS_PER_BYTE}",
@@ -88,7 +97,7 @@ fn decode(field: &str) -> std::result::Result<String, String> {
             })?;
             u8::try_from(value).map_err(|_| format!("{value} does not fit in a byte"))
         })
-        .collect::<std::result::Result<Vec<_>, _>>()?;
+        .collect::<core::result::Result<Vec<_>, _>>()?;
     String::from_utf8(bytes).map_err(|_| "the bytes are not valid UTF-8".to_string())
 }
 
@@ -241,7 +250,7 @@ impl QuackReader {
                 if self.pending.is_empty() {
                     return Ok(None);
                 }
-                let line = std::mem::take(&mut self.pending);
+                let line = core::mem::take(&mut self.pending);
                 return self.finish_line(line).map(Some);
             }
             let read = self.file.read(READ_SIZE)?;
@@ -255,7 +264,7 @@ impl QuackReader {
         String::from_utf8(line).map_err(|_| self.error("the line is not valid UTF-8"))
     }
 
-    fn error(&self, message: impl std::fmt::Display) -> Error {
+    fn error(&self, message: impl core::fmt::Display) -> Error {
         Error::invalid_input(format!(
             "{FORMAT_NAME} line {}: {message}",
             self.line_number
@@ -292,6 +301,14 @@ impl QuackReader {
             })
             .collect()
     }
+}
+
+/// The field at `column` of a row from [`QuackReader::next_rows`].
+pub(crate) fn field(fields: &[Option<String>], column: usize) -> Result<Option<&str>> {
+    fields
+        .get(column)
+        .map(Option::as_deref)
+        .ok_or_else(|| Error::internal(format!("{FORMAT_NAME}: row has no column {column}")))
 }
 
 impl CopyFromFunctionCallbacks for QuackFile {
@@ -365,7 +382,7 @@ impl CopyFromFunctionCallbacks for QuackFile {
             text.set_size(rows.len())?;
             let mut writer = text.writer()?;
             for (row, fields) in rows.iter().enumerate() {
-                writer.set_option(row, fields[column].as_deref())?;
+                writer.set_option(row, field(fields, column)?)?;
             }
 
             // SAFETY: `text` is not written again and is dropped with `scratch`.

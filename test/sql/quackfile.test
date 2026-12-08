@@ -4,6 +4,8 @@
 
 require rusty_quack
 
+require-env RUSTY_QUACK_STD
+
 statement ok
 CREATE TABLE ducks AS SELECT * FROM (VALUES ('Hi', 1), (NULL, 2), ('', NULL), ('🦆|x', 4)) v(name, n);
 

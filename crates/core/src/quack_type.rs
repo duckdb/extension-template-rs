@@ -9,6 +9,8 @@
 //!    per input chunk. [`CastMode`] tells it whether a failing row must raise an
 //!    error (`CAST`) or become NULL (`TRY_CAST`).
 
+use alloc::{format, string::String};
+
 use duckdb_neo::{
     DuckDBType, Result,
     cast::{CastFunctionBuilder, CastFunctionCallbacks, CastMode},

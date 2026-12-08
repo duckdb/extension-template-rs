@@ -26,6 +26,17 @@ else
 	TARGET_INFO+=--package rusty_quack
 endif
 
+# `make debug NO_STD=1` builds the extension without std, which needs panic = "abort".
+# Pass it to the test targets too: tests of std-only functions `require-env RUSTY_QUACK_STD`.
+ifneq ($(NO_STD),)
+	TARGET_INFO+=--no-default-features
+	export CARGO_PROFILE_DEV_PANIC=abort
+	export CARGO_PROFILE_RELEASE_PANIC=abort
+	export RUSTY_QUACK_NO_STD=1
+else
+	export RUSTY_QUACK_STD=1
+endif
+
 configure: venv platform extension_version
 
 debug: build_extension_library_debug build_extension_with_metadata_debug

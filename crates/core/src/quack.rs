@@ -6,7 +6,7 @@
 //! 1. `bind` runs once per call site in a query, reads the constant arguments
 //!    and the [`crate::options`] setting, and declares the result columns.
 //! 2. `init_global_state` runs once per scan and creates state shared by all
-//!    workers; here it hands out icons.
+//!    workers; here it hands out names and icons.
 //! 3. `init_local_state` runs once per worker; here it accumulates the names
 //!    a worker has seen.
 //! 4. `exec` runs repeatedly, possibly on several workers, until a call leaves
@@ -15,10 +15,8 @@
 //! This is the template's original example; see [`crate::sequence`] for a
 //! function that emits more than one chunk.
 
-use std::sync::{
-    Mutex,
-    atomic::{AtomicU64, Ordering},
-};
+use alloc::{string::String, vec::Vec};
+use core::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use duckdb_neo::{
     DuckDBType, FromValue, Result,
@@ -42,19 +40,27 @@ struct EchoTable {
     cap: usize,
 }
 
-/// Computed once per call site by `bind`.
+/// Computed once per call site by `bind`. Read-only, since every execution of a
+/// prepared statement reuses it; progress through the names lives in [`EchoState`].
 struct EchoBindData {
-    /// A `Mutex` because bind data is shared and `exec` pops from it.
-    names: Mutex<Vec<Option<String>>>,
+    names: Vec<Option<String>>,
     icons: Vec<String>,
 }
 
+/// Shared by every worker of one scan; atomics, so workers need no lock.
+struct EchoState {
+    /// How many names have been handed out, counting from the last one.
+    emitted: AtomicUsize,
+    /// Picks the next icon.
+    icon: AtomicU64,
+}
+
 impl TableFunctionCallbacks for EchoTable {
-    /// Shared by every worker of one scan; here a counter that picks the next icon.
-    type GlobalState = AtomicU64;
+    /// Shared by every worker of one scan; here the cursor and the icon counter.
+    type GlobalState = EchoState;
     /// Owned by one worker; here the names it has emitted so far, joined with `|`.
     type LocalState = String;
-    /// Whatever `bind` computes once per call site; here the remaining names and the icons.
+    /// Whatever `bind` computes once per call site; here the names and the icons.
     type BindData = EchoBindData;
 
     /// Runs once per scan, after `bind`. Typical work:
@@ -66,7 +72,10 @@ impl TableFunctionCallbacks for EchoTable {
         _bind_data: &Self::BindData,
         _column_data: InitColumnData<'_>,
     ) -> Result<Option<Self::GlobalState>> {
-        Ok(Some(0.into()))
+        Ok(Some(EchoState {
+            emitted: AtomicUsize::new(0),
+            icon: AtomicU64::new(0),
+        }))
     }
 
     /// Runs once per worker, after `init_global_state`. Typical work:
@@ -118,7 +127,7 @@ impl TableFunctionCallbacks for EchoTable {
             .0;
 
         Ok(EchoBindData {
-            names: Mutex::new(items),
+            names: items,
             icons,
         })
     }
@@ -128,7 +137,7 @@ impl TableFunctionCallbacks for EchoTable {
     /// - Fill rows from the bind data and the states, `set_null` for NULL.
     /// - Leave the chunk empty (or `set_size(0)`) once there is nothing left.
     ///
-    /// Here one call emits every remaining name, so the second call ends the scan.
+    /// Here each call claims the next chunk of names, last name first.
     fn exec(
         &self,
         _context: &Context,
@@ -138,30 +147,38 @@ impl TableFunctionCallbacks for EchoTable {
         output: &mut DataChunk,
         _column_info: ExecColumnInfo<'_>,
     ) -> Result<()> {
+        let local_concat =
+            local_state.ok_or_else(|| Error::internal("rusty_quack: local state missing"))?;
+        let state =
+            global_state.ok_or_else(|| Error::internal("rusty_quack: global state missing"))?;
+
+        let capacity = output.capacity()?;
+        let start = state
+            .emitted
+            .fetch_add(capacity, Ordering::Relaxed)
+            .min(bind_data.names.len());
+        let count = capacity.min(bind_data.names.len() - start);
+
         let [name, icon, concat_name, total_index] = output.get_vector_array_mut([0, 1, 2, 3])?;
         let mut name = name.cast::<String>()?;
         let mut icon = icon.cast::<String>()?;
         let mut concat_name = concat_name.cast::<String>()?;
         let mut total_index = total_index.cast::<u64>()?;
 
-        let bind_data_len = bind_data.names.lock().unwrap().len();
-
-        name.set_size(bind_data_len)?;
-        icon.set_size(bind_data_len)?;
-        concat_name.set_size(bind_data_len)?;
-        total_index.set_size(bind_data_len)?;
+        name.set_size(count)?;
+        icon.set_size(count)?;
+        concat_name.set_size(count)?;
+        total_index.set_size(count)?;
 
         let mut name_writer = name.writer()?;
         let mut icon_writer = icon.writer()?;
         let mut concat_name_writer = concat_name.writer()?;
         let mut total_index_writer = total_index.writer()?;
 
-        let mut index = 0;
-        let local_concat = local_state.unwrap();
-
         let icon_count = bind_data.icons.len().min(self.cap) as u64;
 
-        while let Some(name) = bind_data.names.lock().unwrap().pop() {
+        let names = bind_data.names.iter().rev().skip(start).take(count);
+        for (index, name) in names.enumerate() {
             match name {
                 None => {
                     name_writer.set_null(index)?;
@@ -170,20 +187,22 @@ impl TableFunctionCallbacks for EchoTable {
                     total_index_writer.set_null(index)?;
                 }
                 Some(name) => {
-                    let icon_index = global_state.unwrap().fetch_add(1, Ordering::AcqRel);
+                    let icon_index = state.icon.fetch_add(1, Ordering::AcqRel);
 
-                    let icon = &bind_data.icons[(icon_index % icon_count) as usize];
+                    let icon = bind_data
+                        .icons
+                        .get((icon_index % icon_count) as usize)
+                        .ok_or_else(|| Error::internal("rusty_quack: icon out of range"))?;
 
-                    local_concat.push_str(&name);
+                    local_concat.push_str(name);
                     local_concat.push('|');
 
-                    name_writer.set(index, &name)?;
+                    name_writer.set(index, name)?;
                     icon_writer.set(index, icon)?;
                     concat_name_writer.set(index, local_concat)?;
-                    total_index_writer.set(index, &(index as u64))?;
+                    total_index_writer.set(index, &((start + index) as u64))?;
                 }
             }
-            index += 1;
         }
 
         Ok(())

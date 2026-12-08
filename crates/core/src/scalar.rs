@@ -11,6 +11,11 @@
 //! The documentation builder makes the function discoverable in
 //! `duckdb_functions()`.
 
+use alloc::{
+    format,
+    string::{String, ToString},
+};
+
 use duckdb_neo::{
     DuckDBType, Result,
     connection::Context,
